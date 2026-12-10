@@ -16,6 +16,12 @@ jobs:
       - name: Descargar código
         uses: actions/checkout@v4
 
+      - name: Configurar Java 17 para Android SDK
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
       - name: Preparar Android SDK
         uses: android-actions/setup-android@v3
         with:
