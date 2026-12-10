@@ -24,6 +24,7 @@ import 'package:flauncher/widgets/settings/categories_panel_page.dart';
 import 'package:flauncher/widgets/settings/flauncher_about_dialog.dart';
 import 'package:flauncher/widgets/settings/wallpaper_panel_page.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 import 'package:provider/provider.dart';
 
@@ -97,6 +98,37 @@ class SettingsPanelPage extends StatelessWidget {
                 value:settingsService.menoSound,
                 onChanged:settingsService.setMenoSound,
                 title:const Text('Sonido de bienvenida'),
+              ),
+              TextButton.icon(
+                icon: const Icon(Icons.volume_up_outlined),
+                label: const Text('Probar sonido de bienvenida'),
+                onPressed: () async {
+                  String message;
+                  try {
+                    final result = await const MethodChannel('me.efesser.flauncher/method')
+                        .invokeMapMethod<String, dynamic>('menoWelcomeSound');
+                    if (result == null) {
+                      message = 'No se recibió respuesta del reproductor.';
+                    } else {
+                      final started = result['started'] == true;
+                      final muted = result['muted'] == true || result['volume'] == 0;
+                      message = (started ? 'Android inició la reproducción.' : 'No se pudo iniciar el audio.') +
+                          '\nVolumen multimedia: ${result['volume']}/${result['maxVolume']}' +
+                          (muted ? '\nEl volumen multimedia está silenciado.' : '') +
+                          (result['error'] != null ? '\nError: ${result['error']}' : '') +
+                          '\nSi no lo escuchas, verifica la salida Bluetooth o altavoces.';
+                    }
+                  } catch (error) {
+                    message = 'Error al probar el audio: ${error.runtimeType}';
+                  }
+                  if (!context.mounted) return;
+                  showDialog<void>(context: context, builder: (dialogContext) => AlertDialog(
+                    title: const Text('Prueba de sonido'),
+                    content: Text(message),
+                    actions: [TextButton(onPressed: () => Navigator.of(dialogContext).pop(),
+                      child: const Text('Cerrar'))],
+                  ));
+                },
               ),
               Divider(),
               SwitchListTile(

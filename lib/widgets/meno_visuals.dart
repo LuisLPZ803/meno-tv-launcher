@@ -276,7 +276,8 @@ class _MenoWelcomeState extends State<MenoWelcome> with SingleTickerProviderStat
   Future<void> _playSound() async {
     if (!mounted) return;
     try {
-      await const MethodChannel('me.efesser.flauncher/method').invokeMethod('menoWelcomeSound');
+      final result = await const MethodChannel('me.efesser.flauncher/method').invokeMapMethod<String, dynamic>('menoWelcomeSound');
+      debugPrint('Meño TV welcome audio status: $result');
     } catch (error) {
       debugPrint('Meño TV welcome audio: $error');
     }

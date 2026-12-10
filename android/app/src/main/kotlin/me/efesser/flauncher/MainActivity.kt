@@ -26,8 +26,11 @@ import android.graphics.Canvas
 import android.graphics.drawable.Drawable
 import android.net.Uri
 import android.media.AudioAttributes
-import android.media.AudioFormat
-import android.media.AudioTrack
+import android.media.AudioManager
+import android.media.MediaPlayer
+import java.io.File
+import java.nio.ByteBuffer
+import java.nio.ByteOrder
 import kotlin.math.sin
 import kotlin.math.PI
 import android.os.Build
@@ -48,6 +51,7 @@ private const val EVENT_CHANNEL = "me.efesser.flauncher/event"
 
 class MainActivity : FlutterActivity() {
     val launcherAppsCallbacks = ArrayList<LauncherApps.Callback>()
+    private var welcomePlayer: MediaPlayer? = null
 
     override fun configureFlutterEngine(@NonNull flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
@@ -63,7 +67,7 @@ class MainActivity : FlutterActivity() {
                 "isDefaultLauncher" -> result.success(isDefaultLauncher())
                 "checkForGetContentAvailability" -> result.success(checkForGetContentAvailability())
                 "startAmbientMode" -> result.success(startAmbientMode())
-                "menoWelcomeSound" -> { playMenoWelcomeSound(); result.success(null) }
+                "menoWelcomeSound" -> result.success(playMenoWelcomeSound())
                 else -> result.notImplemented()
             }
             } catch (e: Exception) {
@@ -113,41 +117,89 @@ class MainActivity : FlutterActivity() {
     }
 
     override fun onDestroy() {
+        releaseWelcomePlayer()
         val launcherApps = getSystemService(LAUNCHER_APPS_SERVICE) as LauncherApps
         launcherAppsCallbacks.forEach(launcherApps::unregisterCallback)
         super.onDestroy()
     }
 
-    private fun playMenoWelcomeSound() {
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.M) return
-        Thread {
-            var track: AudioTrack? = null
-            try {
-                val rate = 22050
-                val samples = ShortArray((rate * 2.6).toInt())
-                for (i in samples.indices) {
-                    val t = i.toDouble() / rate
-                    val envelope = (t / 0.18).coerceIn(0.0, 1.0) * ((2.6 - t) / 0.95).coerceIn(0.0, 1.0)
-                    val wave = 0.34 * sin(2 * PI * 110.0 * t) + 0.30 * sin(2 * PI * 220.0 * t) + 0.21 * sin(2 * PI * 330.0 * t) + 0.15 * sin(2 * PI * 440.0 * t)
-                    samples[i] = (wave * envelope * 10500).toInt().toShort()
-                }
-                val audio = AudioTrack.Builder()
-                    .setAudioAttributes(AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_MEDIA).setContentType(AudioAttributes.CONTENT_TYPE_MUSIC).build())
-                    .setAudioFormat(AudioFormat.Builder().setEncoding(AudioFormat.ENCODING_PCM_16BIT).setSampleRate(rate).setChannelMask(AudioFormat.CHANNEL_OUT_MONO).build())
-                    .setBufferSizeInBytes(samples.size * 2)
-                    .setTransferMode(AudioTrack.MODE_STATIC)
-                    .build()
-                track = audio
-                check(audio.state == AudioTrack.STATE_INITIALIZED)
-                check(audio.write(samples, 0, samples.size) > 0)
-                audio.play()
-                Thread.sleep(2800)
-            } catch (e: Exception) {
-                android.util.Log.w("MenoTV", "Welcome audio unavailable", e)
-            } finally {
-                track?.release()
+    private fun releaseWelcomePlayer() {
+        val player = welcomePlayer
+        welcomePlayer = null
+        try { player?.release() } catch (e: Exception) {
+            android.util.Log.w("MenoTV", "Audio release failed", e)
+        }
+    }
+
+    private fun welcomeAudioFile(): File {
+        val file = File(cacheDir, "meno_welcome_v3.wav")
+        if (file.exists() && file.length() > 44) return file
+        val rate = 44100
+        val count = rate * 3
+        val bytes = count * 2
+        val wav = ByteBuffer.allocate(44 + bytes).order(ByteOrder.LITTLE_ENDIAN)
+        wav.put("RIFF".toByteArray(Charsets.US_ASCII))
+        wav.putInt(36 + bytes)
+        wav.put("WAVEfmt ".toByteArray(Charsets.US_ASCII))
+        wav.putInt(16)
+        wav.putShort(1.toShort())
+        wav.putShort(1.toShort())
+        wav.putInt(rate)
+        wav.putInt(rate * 2)
+        wav.putShort(2.toShort())
+        wav.putShort(16.toShort())
+        wav.put("data".toByteArray(Charsets.US_ASCII))
+        wav.putInt(bytes)
+        for (i in 0 until count) {
+            val t = i.toDouble() / rate
+            val attack = (t / 0.22).coerceIn(0.0, 1.0)
+            val decay = ((3.0 - t) / 1.15).coerceIn(0.0, 1.0)
+            val swell = 0.65 + 0.35 * sin(PI * t / 3.0)
+            val chimeTime = (t - 1.12).coerceAtLeast(0.0)
+            val chimeEnvelope = if (t < 1.12) 0.0 else
+                (chimeTime / 0.10).coerceIn(0.0, 1.0) * kotlin.math.exp(-2.4 * chimeTime)
+            val pad = 0.22 * sin(2 * PI * 110.0 * t) + 0.26 * sin(2 * PI * 220.0 * t) +
+                0.18 * sin(2 * PI * 329.63 * t) + 0.14 * sin(2 * PI * 440.0 * t)
+            val chime = 0.16 * sin(2 * PI * 659.25 * chimeTime) + 0.10 * sin(2 * PI * 880.0 * chimeTime)
+            val sample = ((pad * attack * decay * swell + chime * chimeEnvelope) * 18500)
+                .coerceIn(-32767.0, 32767.0).toInt().toShort()
+            wav.putShort(sample)
+        }
+        file.writeBytes(wav.array())
+        return file
+    }
+
+    private fun playMenoWelcomeSound(): Map<String, Any> {
+        releaseWelcomePlayer()
+        val manager = getSystemService(AUDIO_SERVICE) as AudioManager
+        val volume = manager.getStreamVolume(AudioManager.STREAM_MUSIC)
+        val maxVolume = manager.getStreamMaxVolume(AudioManager.STREAM_MUSIC)
+        val muted = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M)
+            manager.isStreamMute(AudioManager.STREAM_MUSIC) else volume == 0
+        try {
+            val player = MediaPlayer()
+            welcomePlayer = player
+            player.setAudioAttributes(AudioAttributes.Builder()
+                .setUsage(AudioAttributes.USAGE_MEDIA)
+                .setContentType(AudioAttributes.CONTENT_TYPE_MUSIC).build())
+            player.setDataSource(welcomeAudioFile().absolutePath)
+            player.setVolume(0.85f, 0.85f)
+            player.setOnCompletionListener { if (welcomePlayer === it) releaseWelcomePlayer() }
+            player.setOnErrorListener { source, what, extra ->
+                android.util.Log.w("MenoTV", "MediaPlayer error: $what / $extra")
+                if (welcomePlayer === source) releaseWelcomePlayer()
+                true
             }
-        }.start()
+            player.prepare()
+            player.start()
+            return mapOf("started" to player.isPlaying, "volume" to volume,
+                "maxVolume" to maxVolume, "muted" to muted)
+        } catch (e: Exception) {
+            releaseWelcomePlayer()
+            android.util.Log.w("MenoTV", "Welcome playback failed", e)
+            return mapOf("started" to false, "volume" to volume,
+                "maxVolume" to maxVolume, "muted" to muted, "error" to e.javaClass.simpleName)
+        }
     }
 
     private fun getApplications(): List<Map<String, Serializable?>> {
