@@ -113,7 +113,7 @@ class _FLauncherState extends State<FLauncher> with WidgetsBindingObserver {
             body:Padding(
               padding:const EdgeInsets.fromLTRB(24,0,24,14),
               child:Column(children:[
-                Expanded(flex:5,child:Align(alignment:Alignment.centerLeft,child:SizedBox(width:MediaQuery.of(context).size.width*.65,child:MenoClock(weather:_weather ?? 'Tijuana · Clima no disponible'))))),
+                Expanded(flex:5,child:Align(alignment:Alignment.centerLeft,child:SizedBox(width:MediaQuery.of(context).size.width*.65,child:MenoClock(weather:_weather ?? 'Tijuana · Clima no disponible')))),
                 Expanded(flex:5,child:Container(
                   width:double.infinity,
                   padding:const EdgeInsets.symmetric(horizontal:12,vertical:5),
