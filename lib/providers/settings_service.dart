@@ -34,14 +34,14 @@ const _unsplashAuthorKey = "unsplash_author";
 
 class SettingsService extends ChangeNotifier {
   final SharedPreferences _sharedPreferences;
-  final FirebaseCrashlytics _firebaseCrashlytics;
-  final FirebaseAnalytics _firebaseAnalytics;
-  final FirebaseRemoteConfig _firebaseRemoteConfig;
-  late final Timer _remoteConfigRefreshTimer;
+  final FirebaseCrashlytics? _firebaseCrashlytics;
+  final FirebaseAnalytics? _firebaseAnalytics;
+  final FirebaseRemoteConfig? _firebaseRemoteConfig;
+  Timer? _remoteConfigRefreshTimer;
 
-  bool get crashReportsEnabled => _sharedPreferences.getBool(_crashReportsEnabledKey) ?? true;
+  bool get crashReportsEnabled => _firebaseCrashlytics != null && (_sharedPreferences.getBool(_crashReportsEnabledKey) ?? false);
 
-  bool get analyticsEnabled => _sharedPreferences.getBool(_analyticsEnabledKey) ?? true;
+  bool get analyticsEnabled => _firebaseAnalytics != null && (_sharedPreferences.getBool(_analyticsEnabledKey) ?? false);
 
   bool get use24HourTimeFormat => _sharedPreferences.getBool(_use24HourTimeFormatKey) ?? true;
 
@@ -62,7 +62,7 @@ class SettingsService extends ChangeNotifier {
 
   String? get gradientUuid => _sharedPreferences.getString(_gradientUuidKey);
 
-  bool get unsplashEnabled => _firebaseRemoteConfig.getBool(_unsplashEnabledKey);
+  bool get unsplashEnabled => (_firebaseRemoteConfig?.getBool(_unsplashEnabledKey) ?? false);
 
   String? get unsplashAuthor => _sharedPreferences.getString(_unsplashAuthorKey);
 
@@ -72,25 +72,25 @@ class SettingsService extends ChangeNotifier {
     this._firebaseAnalytics,
     this._firebaseRemoteConfig,
   ) {
-    _firebaseCrashlytics.setCrashlyticsCollectionEnabled(kReleaseMode && crashReportsEnabled);
-    _firebaseAnalytics.setAnalyticsCollectionEnabled(kReleaseMode && analyticsEnabled);
-    _remoteConfigRefreshTimer = Timer.periodic(Duration(hours: 6, minutes: 1), (_) => _refreshFirebaseRemoteConfig());
+    _firebaseCrashlytics?.setCrashlyticsCollectionEnabled(kReleaseMode && crashReportsEnabled);
+    _firebaseAnalytics?.setAnalyticsCollectionEnabled(kReleaseMode && analyticsEnabled);
+    if (_firebaseRemoteConfig != null) _remoteConfigRefreshTimer = Timer.periodic(Duration(hours: 6, minutes: 1), (_) => _refreshFirebaseRemoteConfig());
   }
 
   @override
   void dispose() {
-    _remoteConfigRefreshTimer.cancel();
+    _remoteConfigRefreshTimer?.cancel();
     super.dispose();
   }
 
   Future<void> setCrashReportsEnabled(bool value) async {
-    _firebaseCrashlytics.setCrashlyticsCollectionEnabled(kReleaseMode && value);
+    _firebaseCrashlytics?.setCrashlyticsCollectionEnabled(kReleaseMode && value);
     await _sharedPreferences.setBool(_crashReportsEnabledKey, value);
     notifyListeners();
   }
 
   Future<void> setAnalyticsEnabled(bool value) async {
-    _firebaseAnalytics.setAnalyticsCollectionEnabled(kReleaseMode && value);
+    _firebaseAnalytics?.setAnalyticsCollectionEnabled(kReleaseMode && value);
     await _sharedPreferences.setBool(_analyticsEnabledKey, value);
     notifyListeners();
   }
@@ -122,7 +122,7 @@ class SettingsService extends ChangeNotifier {
   Future<void> _refreshFirebaseRemoteConfig() async {
     bool updated = false;
     try {
-      updated = await _firebaseRemoteConfig.fetchAndActivate();
+      updated = await _firebaseRemoteConfig?.fetchAndActivate() ?? false;
     } catch (e) {
       debugPrint("Could not refresh Firebase Remote Config: $e");
     }

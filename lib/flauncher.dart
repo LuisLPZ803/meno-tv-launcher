@@ -120,7 +120,7 @@ class _FLauncherState extends State<FLauncher> with WidgetsBindingObserver {
                   decoration:BoxDecoration(color:const Color(0x24B6CFF0),borderRadius:BorderRadius.circular(22),border:Border.all(color:const Color(0x38B8D6FF))),
                   child:Consumer<AppsService>(
                     builder:(context,appsService,_)=>appsService.initialized
-                      ? SingleChildScrollView(child:_categories(appsService.categoriesWithApps))
+                      ? (appsService.loadError != null ? Center(child: Text('No se pudieron cargar las aplicaciones: '+appsService.loadError!)) : SingleChildScrollView(child:_categories(appsService.categoriesWithApps)))
                       : _emptyState(context),
                   ),
                 )),

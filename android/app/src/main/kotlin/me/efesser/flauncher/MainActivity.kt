@@ -52,6 +52,7 @@ class MainActivity : FlutterActivity() {
     override fun configureFlutterEngine(@NonNull flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, METHOD_CHANNEL).setMethodCallHandler { call, result ->
+            try {
             when (call.method) {
                 "getApplications" -> result.success(getApplications())
                 "applicationExists" -> result.success(applicationExists(call.arguments as String))
@@ -63,7 +64,11 @@ class MainActivity : FlutterActivity() {
                 "checkForGetContentAvailability" -> result.success(checkForGetContentAvailability())
                 "startAmbientMode" -> result.success(startAmbientMode())
                 "menoWelcomeSound" -> { playMenoWelcomeSound(); result.success(null) }
-                else -> throw IllegalArgumentException()
+                else -> result.notImplemented()
+            }
+            } catch (e: Exception) {
+                android.util.Log.e("MenoTV", "Native channel failure: ${call.method}", e)
+                result.error("NATIVE_ERROR", e.javaClass.simpleName, null)
             }
         }
 
@@ -87,7 +92,7 @@ class MainActivity : FlutterActivity() {
                     }
 
                     override fun onPackagesAvailable(packageNames: Array<out String>, user: UserHandle, replacing: Boolean) {
-                        val applications = packageNames.map(::getApplication)
+                        val applications = packageNames.mapNotNull(::getApplication)
                         if (applications.isNotEmpty()) {
                             events.success(mapOf("action" to "PACKAGES_AVAILABLE", "activitiesInfo" to applications))
                         }
@@ -148,16 +153,23 @@ class MainActivity : FlutterActivity() {
         val tvActivitiesInfo = queryIntentActivities(false)
         val nonTvActivitiesInfo = queryIntentActivities(true)
                 .filter { nonTvActivityInfo -> !tvActivitiesInfo.any { tvActivityInfo -> tvActivityInfo.packageName == nonTvActivityInfo.packageName } }
-        return tvActivitiesInfo.map { buildAppMap(it, false) } + nonTvActivitiesInfo.map { buildAppMap(it, true) }
+        return tvActivitiesInfo.mapNotNull { safeAppMap(it, false) } + nonTvActivitiesInfo.mapNotNull { safeAppMap(it, true) }
+    }
+
+    private fun safeAppMap(info: ActivityInfo, sideloaded: Boolean): Map<String, Serializable?>? = try {
+        if (info.packageName == packageName) null else buildAppMap(info, sideloaded)
+    } catch (e: Exception) {
+        android.util.Log.w("MenoTV", "Skipping unavailable application", e)
+        null
     }
 
     private fun getApplication(packageName: String): Map<String, Serializable?>? {
         return packageManager.getLeanbackLaunchIntentForPackage(packageName)
             ?.resolveActivityInfo(packageManager, 0)
-            ?.let { buildAppMap(it, false) }
+            ?.let { safeAppMap(it, false) }
             ?: return packageManager.getLaunchIntentForPackage(packageName)
                 ?.resolveActivityInfo(packageManager, 0)
-                ?.let { buildAppMap(it, true) }
+                ?.let { safeAppMap(it, true) }
     }
 
     private fun applicationExists(packageName: String) = try {

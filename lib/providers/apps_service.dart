@@ -30,6 +30,8 @@ class AppsService extends ChangeNotifier {
   final FLauncherChannel _fLauncherChannel;
   final FLauncherDatabase _database;
   bool _initialized = false;
+  String? _loadError;
+  String? get loadError => _loadError;
 
   List<App> _applications = [];
   List<CategoryWithApps> _categoriesWithApps = [];
@@ -47,9 +49,14 @@ class AppsService extends ChangeNotifier {
   }
 
   Future<void> _init() async {
-    await _refreshState(shouldNotifyListeners: false);
-    if (_database.wasCreated) {
-      await _initDefaultCategories();
+    try {
+      await _refreshState(shouldNotifyListeners: false);
+      if (_database.wasCreated) {
+        await _initDefaultCategories();
+      }
+    } catch (error, stack) {
+      _loadError = error.runtimeType.toString();
+      debugPrint('Meño TV app discovery: $error\n$stack');
     }
     _fLauncherChannel.addAppsChangedListener((event) async {
       switch (event["action"]) {

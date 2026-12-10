@@ -30,7 +30,7 @@ import 'package:path_provider/path_provider.dart';
 class WallpaperService extends ChangeNotifier {
   final ImagePicker _imagePicker;
   final FLauncherChannel _fLauncherChannel;
-  final UnsplashService _unsplashService;
+  final UnsplashService? _unsplashService;
   late SettingsService _settingsService;
 
   late final File _wallpaperFile;
@@ -73,8 +73,8 @@ class WallpaperService extends ChangeNotifier {
   }
 
   Future<void> randomFromUnsplash(String query) async {
-    final photo = await _unsplashService.randomPhoto(query);
-    final bytes = await _unsplashService.downloadPhoto(photo);
+    final photo = await _unsplashService!.randomPhoto(query);
+    final bytes = await _unsplashService!.downloadPhoto(photo);
     await _wallpaperFile.writeAsBytes(bytes);
     _wallpaper = bytes;
     await _settingsService
@@ -82,10 +82,10 @@ class WallpaperService extends ChangeNotifier {
     notifyListeners();
   }
 
-  Future<List<Photo>> searchFromUnsplash(String query) => _unsplashService.searchPhotos(query);
+  Future<List<Photo>> searchFromUnsplash(String query) => _unsplashService!.searchPhotos(query);
 
   Future<void> setFromUnsplash(Photo photo) async {
-    final bytes = await _unsplashService.downloadPhoto(photo);
+    final bytes = await _unsplashService!.downloadPhoto(photo);
     await _wallpaperFile.writeAsBytes(bytes);
     _wallpaper = bytes;
     await _settingsService

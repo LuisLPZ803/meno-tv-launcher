@@ -45,5 +45,5 @@ class FLauncherChannel {
   Future<void> startAmbientMode() async => await _methodChannel.invokeMethod("startAmbientMode");
 
   void addAppsChangedListener(void Function(Map<dynamic, dynamic>) listener) =>
-      _eventChannel.receiveBroadcastStream().listen((event) => listener(event));
+      _eventChannel.receiveBroadcastStream().listen((event) => listener(event), onError: (Object error) { print('Meño TV app events: $error'); });
 }
