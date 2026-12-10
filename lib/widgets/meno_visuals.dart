@@ -246,36 +246,125 @@ class MenoWelcome extends StatefulWidget {
   State<MenoWelcome> createState()=>_MenoWelcomeState();
 }
 class _MenoWelcomeState extends State<MenoWelcome> with SingleTickerProviderStateMixin {
-  late AnimationController _controller;
+  late final AnimationController _controller;
+  Timer? _soundTimer;
+  bool _started = false;
+
   @override
-  void initState(){
+  void initState() {
     super.initState();
-    _controller=AnimationController(vsync:this,duration:const Duration(seconds:4))
-      ..addStatusListener((status){if(status==AnimationStatus.completed && mounted) widget.onDone();})
-      ..forward();
-    if(widget.sound) _playSound();
+    _controller = AnimationController(vsync: this, duration: const Duration(seconds: 4))
+      ..addStatusListener((status) {
+        if (status == AnimationStatus.completed && mounted) widget.onDone();
+      });
   }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (_started) return;
+    _started = true;
+    precacheImage(const AssetImage('assets/meno_logo.webp'), context).whenComplete(() {
+      if (!mounted) return;
+      _controller.forward();
+      if (widget.sound) {
+        _soundTimer = Timer(const Duration(milliseconds: 450), _playSound);
+      }
+    });
+  }
+
   Future<void> _playSound() async {
-    try { await const MethodChannel('me.efesser.flauncher/method').invokeMethod('menoWelcomeSound'); } catch (_) {}
+    if (!mounted) return;
+    try {
+      await const MethodChannel('me.efesser.flauncher/method').invokeMethod('menoWelcomeSound');
+    } catch (error) {
+      debugPrint('Meño TV welcome audio: $error');
+    }
   }
+
   @override
-  void dispose(){_controller.dispose();super.dispose();}
+  void dispose() {
+    _soundTimer?.cancel();
+    _controller.dispose();
+    super.dispose();
+  }
+
+  double _part(double t, double start, double end) =>
+      ((t-start)/(end-start)).clamp(0.0,1.0).toDouble();
+
   @override
-  Widget build(BuildContext context)=>ColoredBox(color:Colors.black,child:AnimatedBuilder(
-    animation:_controller,
-    builder:(_,__){
-      final t=_controller.value;
-      final logoAlpha=((t-.22)*4).clamp(0.0,1.0).toDouble();
-      final titleAlpha=((t-.66)*8).clamp(0.0,1.0).toDouble();
-      final fade=((1-t)*10).clamp(0.0,1.0).toDouble();
-      return Opacity(opacity:fade,child:Center(child:Column(mainAxisSize:MainAxisSize.min,children:[
-        Container(
-          decoration:BoxDecoration(shape:BoxShape.circle,boxShadow:[BoxShadow(color:electric.withOpacity(.3*logoAlpha),blurRadius:32,spreadRadius:5)]),
-          child:Opacity(opacity:logoAlpha,child:Transform.scale(scale:.88+.12*logoAlpha,child:Image.asset('assets/meno_logo.webp',width:128,height:128,fit:BoxFit.contain))),
-        ),
-        const SizedBox(height:18),
-        Opacity(opacity:titleAlpha,child:const Text('M E Ñ O   T V',style:TextStyle(color:ice,fontSize:26,fontWeight:FontWeight.w300,letterSpacing:3))),
-      ])));
-    },
-  ));
+  Widget build(BuildContext context) {
+    return Material(
+      color: Colors.black,
+      child: LayoutBuilder(builder: (context, bounds) {
+        final size = math.min(bounds.maxHeight * .55, bounds.maxWidth * .42);
+        return AnimatedBuilder(
+          animation: _controller,
+          builder: (_, __) {
+            final t = _controller.value;
+            final reveal = Curves.easeOut.transform(_part(t,.16,.57));
+            final light = math.sin(math.pi * _part(t,.03,.29)).clamp(0.0,1.0).toDouble();
+            final halo = Curves.easeOut.transform(_part(t,.42,.72));
+            final title = Curves.easeOut.transform(_part(t,.67,.85));
+            final fade = 1 - Curves.easeIn.transform(_part(t,.90,1));
+            final glitch = t > .46 && t < .67
+                ? math.sin((t-.46)*105) * math.sin(math.pi*_part(t,.46,.67))
+                : 0.0;
+            final logo = Image.asset('assets/meno_logo.webp', fit:BoxFit.contain,
+                width:size,height:size,filterQuality:FilterQuality.medium);
+            return Opacity(
+              opacity:fade,
+              child: Center(
+                child: Column(mainAxisSize: MainAxisSize.min, children:[
+                  SizedBox(width:size,height:size,child:Stack(alignment:Alignment.center,children:[
+                    if(light>0) Container(width:8+light*22,height:8+light*22,decoration:BoxDecoration(
+                      shape:BoxShape.circle,color:electric.withOpacity(light),
+                      boxShadow:[BoxShadow(color:electric.withOpacity(light*.8),blurRadius:28,spreadRadius:8)])),
+                    Opacity(opacity:reveal,child:Transform.scale(scale:.72+.28*reveal,
+                      child:Stack(fit:StackFit.expand,children:[
+                        logo,
+                        if(glitch.abs()>.12) ...[
+                          ClipRect(clipper:const _MenoBand(.23,.35),child:Transform.translate(offset:Offset(glitch*size*.035,0),child:logo)),
+                          ClipRect(clipper:const _MenoBand(.57,.64),child:Transform.translate(offset:Offset(-glitch*size*.045,0),child:logo)),
+                        ],
+                        IgnorePointer(child:Container(decoration:BoxDecoration(
+                          gradient:RadialGradient(radius:.7,colors:[Colors.transparent,Colors.transparent,Colors.black.withOpacity(.90)],stops:const [0,.65,1]),
+                        ))),
+                      ]),
+                    )),
+                    if(halo>0) IgnorePointer(child:Opacity(opacity:halo*.65,child:Container(
+                      width:size*.92,height:size*.92,
+                      decoration:BoxDecoration(shape:BoxShape.circle,
+                        boxShadow:[BoxShadow(color:electric.withOpacity(.28),blurRadius:30,spreadRadius:3)],
+                        border:Border.all(color:electric.withOpacity(.50),width:1.4)),
+                    ))),
+                  ])),
+                  SizedBox(height:bounds.maxHeight*.035),
+                  Opacity(opacity:title,child:Transform.translate(
+                    offset:Offset(0,10*(1-title)),
+                    child:Text('MEÑO TV',style:TextStyle(
+                      color:ice,fontSize:(bounds.maxHeight*.065).clamp(18.0,36.0).toDouble(),
+                      fontWeight:FontWeight.w300,letterSpacing:8,
+                      decoration:TextDecoration.none,
+                      shadows:[Shadow(color:electric.withOpacity(.55),blurRadius:14)],
+                    )),
+                  )),
+                ]),
+              ),
+            );
+          },
+        );
+      }),
+    );
+  }
+}
+
+class _MenoBand extends CustomClipper<Rect> {
+  final double top;
+  final double bottom;
+  const _MenoBand(this.top,this.bottom);
+  @override
+  Rect getClip(Size size) => Rect.fromLTRB(0,size.height*top,size.width,size.height*bottom);
+  @override
+  bool shouldReclip(_MenoBand oldClipper) => oldClipper.top!=top || oldClipper.bottom!=bottom;
 }

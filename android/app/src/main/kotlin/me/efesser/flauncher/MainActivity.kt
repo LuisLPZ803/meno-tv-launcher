@@ -124,12 +124,12 @@ class MainActivity : FlutterActivity() {
             var track: AudioTrack? = null
             try {
                 val rate = 22050
-                val samples = ShortArray(rate * 2)
+                val samples = ShortArray((rate * 2.6).toInt())
                 for (i in samples.indices) {
                     val t = i.toDouble() / rate
-                    val envelope = (t / 0.28).coerceIn(0.0, 1.0) * ((2.0 - t) / 0.65).coerceIn(0.0, 1.0)
-                    val wave = 0.62 * sin(2 * PI * 73.42 * t) + 0.27 * sin(2 * PI * 110.0 * t) + 0.11 * sin(2 * PI * 146.84 * t)
-                    samples[i] = (wave * envelope * 2600).toInt().toShort()
+                    val envelope = (t / 0.18).coerceIn(0.0, 1.0) * ((2.6 - t) / 0.95).coerceIn(0.0, 1.0)
+                    val wave = 0.34 * sin(2 * PI * 110.0 * t) + 0.30 * sin(2 * PI * 220.0 * t) + 0.21 * sin(2 * PI * 330.0 * t) + 0.15 * sin(2 * PI * 440.0 * t)
+                    samples[i] = (wave * envelope * 10500).toInt().toShort()
                 }
                 val audio = AudioTrack.Builder()
                     .setAudioAttributes(AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_MEDIA).setContentType(AudioAttributes.CONTENT_TYPE_MUSIC).build())
@@ -138,11 +138,12 @@ class MainActivity : FlutterActivity() {
                     .setTransferMode(AudioTrack.MODE_STATIC)
                     .build()
                 track = audio
-                audio.write(samples, 0, samples.size)
+                check(audio.state == AudioTrack.STATE_INITIALIZED)
+                check(audio.write(samples, 0, samples.size) > 0)
                 audio.play()
-                Thread.sleep(2100)
-            } catch (_: Exception) {
-                // Optional sound must never prevent the launcher from opening.
+                Thread.sleep(2800)
+            } catch (e: Exception) {
+                android.util.Log.w("MenoTV", "Welcome audio unavailable", e)
             } finally {
                 track?.release()
             }

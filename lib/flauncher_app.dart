@@ -83,6 +83,7 @@ class FLauncherApp extends StatelessWidget {
           Provider<TickerModel>(create: (context) => TickerModel(null))
         ],
         child: MaterialApp(
+          debugShowCheckedModeBanner: false,
           shortcuts: {
             ...WidgetsApp.defaultShortcuts,
             SingleActivator(LogicalKeyboardKey.select): ActivateIntent(),
