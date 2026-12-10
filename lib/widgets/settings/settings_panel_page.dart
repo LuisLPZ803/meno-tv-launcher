@@ -35,7 +35,7 @@ class SettingsPanelPage extends StatelessWidget {
         builder: (context, settingsService, __) => SingleChildScrollView(
           child: Column(
             children: [
-              Text("Settings", style: Theme.of(context).textTheme.titleLarge),
+              Text("Ajustes · Meño TV", style: Theme.of(context).textTheme.titleLarge),
               Divider(),
               EnsureVisible(
                 alignment: 0.5,
@@ -83,6 +83,23 @@ class SettingsPanelPage extends StatelessWidget {
               ),
               Divider(),
               SwitchListTile(
+                value:settingsService.menoAmbient,
+                onChanged:settingsService.setMenoAmbient,
+                title:const Text('Modo ambiental automático'),
+                subtitle:const Text('Cosmic Storm · 5 minutos · rotación cada 10 min'),
+              ),
+              SwitchListTile(
+                value:settingsService.menoMotion,
+                onChanged:settingsService.setMenoMotion,
+                title:const Text('Fondos ambientales animados'),
+              ),
+              SwitchListTile(
+                value:settingsService.menoSound,
+                onChanged:settingsService.setMenoSound,
+                title:const Text('Sonido de bienvenida'),
+              ),
+              Divider(),
+              SwitchListTile(
                 contentPadding: EdgeInsets.symmetric(horizontal: 8),
                 value: settingsService.use24HourTimeFormat,
                 onChanged: (value) => settingsService.setUse24HourTimeFormat(value),
@@ -93,7 +110,7 @@ class SettingsPanelPage extends StatelessWidget {
                 contentPadding: EdgeInsets.symmetric(horizontal: 8),
                 value: settingsService.appHighlightAnimationEnabled,
                 onChanged: (value) => settingsService.setAppHighlightAnimationEnabled(value),
-                title: Text("App card highlight animation"),
+                title: Text("Resplandor azul al seleccionar"),
                 dense: true,
               ),
               Divider(),

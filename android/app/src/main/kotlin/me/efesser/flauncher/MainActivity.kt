@@ -25,6 +25,11 @@ import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.drawable.Drawable
 import android.net.Uri
+import android.media.AudioAttributes
+import android.media.AudioFormat
+import android.media.AudioTrack
+import kotlin.math.sin
+import kotlin.math.PI
 import android.os.Build
 import android.os.UserHandle
 import android.provider.Settings
@@ -57,6 +62,7 @@ class MainActivity : FlutterActivity() {
                 "isDefaultLauncher" -> result.success(isDefaultLauncher())
                 "checkForGetContentAvailability" -> result.success(checkForGetContentAvailability())
                 "startAmbientMode" -> result.success(startAmbientMode())
+                "menoWelcomeSound" -> { playMenoWelcomeSound(); result.success(null) }
                 else -> throw IllegalArgumentException()
             }
         }
@@ -105,6 +111,37 @@ class MainActivity : FlutterActivity() {
         val launcherApps = getSystemService(LAUNCHER_APPS_SERVICE) as LauncherApps
         launcherAppsCallbacks.forEach(launcherApps::unregisterCallback)
         super.onDestroy()
+    }
+
+    private fun playMenoWelcomeSound() {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.M) return
+        Thread {
+            var track: AudioTrack? = null
+            try {
+                val rate = 22050
+                val samples = ShortArray(rate * 2)
+                for (i in samples.indices) {
+                    val t = i.toDouble() / rate
+                    val envelope = (t / 0.28).coerceIn(0.0, 1.0) * ((2.0 - t) / 0.65).coerceIn(0.0, 1.0)
+                    val wave = 0.62 * sin(2 * PI * 73.42 * t) + 0.27 * sin(2 * PI * 110.0 * t) + 0.11 * sin(2 * PI * 146.84 * t)
+                    samples[i] = (wave * envelope * 2600).toInt().toShort()
+                }
+                val audio = AudioTrack.Builder()
+                    .setAudioAttributes(AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_MEDIA).setContentType(AudioAttributes.CONTENT_TYPE_MUSIC).build())
+                    .setAudioFormat(AudioFormat.Builder().setEncoding(AudioFormat.ENCODING_PCM_16BIT).setSampleRate(rate).setChannelMask(AudioFormat.CHANNEL_OUT_MONO).build())
+                    .setBufferSizeInBytes(samples.size * 2)
+                    .setTransferMode(AudioTrack.MODE_STATIC)
+                    .build()
+                track = audio
+                audio.write(samples, 0, samples.size)
+                audio.play()
+                Thread.sleep(2100)
+            } catch (_: Exception) {
+                // Optional sound must never prevent the launcher from opening.
+            } finally {
+                track?.release()
+            }
+        }.start()
     }
 
     private fun getApplications(): List<Map<String, Serializable?>> {

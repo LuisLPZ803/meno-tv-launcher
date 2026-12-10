@@ -47,6 +47,19 @@ class SettingsService extends ChangeNotifier {
 
   bool get appHighlightAnimationEnabled => _sharedPreferences.getBool(_appHighlightAnimationEnabledKey) ?? true;
 
+  bool get menoAmbient => _sharedPreferences.getBool('meno_ambient') ?? true;
+  bool get menoMotion => _sharedPreferences.getBool('meno_motion') ?? true;
+  bool get menoSound => _sharedPreferences.getBool('meno_sound') ?? true;
+  Future<void> setMenoAmbient(bool value) async {
+    await _sharedPreferences.setBool('meno_ambient',value);notifyListeners();
+  }
+  Future<void> setMenoMotion(bool value) async {
+    await _sharedPreferences.setBool('meno_motion',value);notifyListeners();
+  }
+  Future<void> setMenoSound(bool value) async {
+    await _sharedPreferences.setBool('meno_sound',value);notifyListeners();
+  }
+
   String? get gradientUuid => _sharedPreferences.getString(_gradientUuidKey);
 
   bool get unsplashEnabled => _firebaseRemoteConfig.getBool(_unsplashEnabledKey);

@@ -95,7 +95,7 @@ class FLauncherApp extends StatelessWidget {
             ...WidgetsApp.defaultActions,
             DirectionalFocusIntent: SoundFeedbackDirectionalFocusAction(context),
           },
-          title: 'FLauncher',
+          title: 'Meño TV',
           theme: ThemeData(
             brightness: Brightness.dark,
             primarySwatch: _swatch,

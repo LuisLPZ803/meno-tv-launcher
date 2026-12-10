@@ -21,9 +21,7 @@ import 'dart:async';
 import 'package:flauncher/database.dart';
 import 'package:flauncher/providers/apps_service.dart';
 import 'package:flauncher/providers/settings_service.dart';
-import 'package:flauncher/providers/ticker_model.dart';
 import 'package:flauncher/widgets/application_info_panel.dart';
-import 'package:flauncher/widgets/color_helpers.dart';
 import 'package:flauncher/widgets/focus_keyboard_listener.dart';
 import 'package:flutter/foundation.dart' hide Category;
 import 'package:flutter/material.dart';
@@ -52,42 +50,9 @@ class AppCard extends StatefulWidget {
   _AppCardState createState() => _AppCardState();
 }
 
-class _AppCardState extends State<AppCard> with SingleTickerProviderStateMixin {
+class _AppCardState extends State<AppCard> {
   bool _moving = false;
   MemoryImage? _imageProvider;
-  late final AnimationController _animation = AnimationController(
-    vsync: Provider.of<TickerModel>(context, listen: false).tickerProvider ?? this,
-    duration: Duration(
-      milliseconds: 800,
-    ),
-  );
-  Color _lastBorderColor = Colors.white;
-
-  @override
-  void initState() {
-    super.initState();
-    _animation.addStatusListener((animationStatus) {
-      switch (animationStatus) {
-        case AnimationStatus.completed:
-          _animation.reverse();
-          break;
-        case AnimationStatus.dismissed:
-          _animation.forward();
-          break;
-        case AnimationStatus.forward:
-        case AnimationStatus.reverse:
-          // nothing to do
-          break;
-      }
-    });
-  }
-
-  @override
-  void dispose() {
-    _animation.dispose();
-    super.dispose();
-  }
-
   ImageProvider _cachedMemoryImage(Uint8List bytes) {
     if (!listEquals(bytes, _imageProvider?.bytes)) {
       _imageProvider = MemoryImage(bytes);
@@ -97,100 +62,59 @@ class _AppCardState extends State<AppCard> with SingleTickerProviderStateMixin {
 
   @override
   Widget build(BuildContext context) => FocusKeyboardListener(
-        onPressed: (key) => _onPressed(context, key),
-        onLongPress: (key) => _onLongPress(context, key),
-        builder: (context) => AspectRatio(
-          aspectRatio: 16 / 9,
-          child: AnimatedContainer(
-            duration: Duration(milliseconds: 200),
-            curve: Curves.easeInOut,
-            transformAlignment: Alignment.center,
-            transform: _scaleTransform(context),
-            child: Material(
-              borderRadius: BorderRadius.circular(8),
-              clipBehavior: Clip.antiAlias,
-              elevation: Focus.of(context).hasFocus ? 16 : 0,
-              shadowColor: Colors.black,
-              child: Stack(
-                fit: StackFit.expand,
-                children: [
-                  InkWell(
-                    autofocus: widget.autofocus,
-                    focusColor: Colors.transparent,
-                    onTap: () => _onPressed(context, null),
-                    onLongPress: () => _onLongPress(context, null),
-                    child: widget.application.banner != null
-                        ? Ink.image(image: _cachedMemoryImage(widget.application.banner!), fit: BoxFit.cover)
-                        : Padding(
-                            padding: EdgeInsets.all(8),
-                            child: Row(
-                              children: [
-                                Expanded(
-                                  flex: 2,
-                                  child: Ink.image(
-                                    image: _cachedMemoryImage(widget.application.icon!),
-                                    height: double.infinity,
-                                  ),
-                                ),
-                                Flexible(
-                                  flex: 3,
-                                  child: Padding(
-                                    padding: EdgeInsets.only(left: 8),
-                                    child: Text(
-                                      widget.application.name,
-                                      style: Theme.of(context).textTheme.bodySmall,
-                                      overflow: TextOverflow.ellipsis,
-                                      maxLines: 3,
-                                    ),
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                  ),
-                  if (_moving) ..._arrows(),
-                  IgnorePointer(
-                    child: AnimatedOpacity(
-                      duration: Duration(milliseconds: 200),
-                      curve: Curves.easeInOut,
-                      opacity: Focus.of(context).hasFocus ? 0 : 0.10,
-                      child: Container(color: Colors.black),
-                    ),
-                  ),
-                  Selector<SettingsService, bool>(
-                    selector: (_, settingsService) => settingsService.appHighlightAnimationEnabled,
-                    builder: (context, appHighlightAnimationEnabled, __) {
-                      if (appHighlightAnimationEnabled) {
-                        _animation.forward();
-                        return AnimatedBuilder(
-                          animation: _animation,
-                          builder: (context, child) => IgnorePointer(
-                            child: AnimatedContainer(
-                              duration: Duration(milliseconds: 200),
-                              curve: Curves.easeInOut,
-                              decoration: BoxDecoration(
-                                border: Focus.of(context).hasFocus
-                                    ? Border.all(
-                                        color: _lastBorderColor =
-                                            computeBorderColor(_animation.value, _lastBorderColor),
-                                        width: 3)
-                                    : null,
-                                borderRadius: BorderRadius.circular(8),
-                              ),
-                            ),
-                          ),
-                        );
-                      }
-                      _animation.stop();
-                      return SizedBox();
-                    },
-                  ),
-                ],
+    onPressed:(key)=>_onPressed(context,key),
+    onLongPress:(key)=>_onLongPress(context,key),
+    builder:(context){
+      final focused=Focus.of(context).hasFocus;
+      final glow=context.watch<SettingsService>().appHighlightAnimationEnabled;
+      final bytes=widget.application.icon ?? widget.application.banner;
+      return AspectRatio(
+        aspectRatio:16/9,
+        child:AnimatedContainer(
+          duration:const Duration(milliseconds:180),
+          curve:Curves.easeOut,
+          transformAlignment:Alignment.center,
+          transform:_scaleTransform(context),
+          decoration:BoxDecoration(
+            color:const Color(0xC9171C24),
+            borderRadius:BorderRadius.circular(13),
+            border:Border.all(color:focused?const Color(0xFF63B4FF):const Color(0x445B6779),width:focused?2:1),
+            boxShadow:focused && glow?[const BoxShadow(color:Color(0x99398FFF),blurRadius:17,spreadRadius:1)]:[],
+          ),
+          child:Material(
+            color:Colors.transparent,
+            borderRadius:BorderRadius.circular(13),
+            clipBehavior:Clip.antiAlias,
+            child:Stack(fit:StackFit.expand,children:[
+              InkWell(
+                autofocus:widget.autofocus,
+                focusColor:Colors.transparent,
+                onTap:()=>_onPressed(context,LogicalKeyboardKey.select),
+                onLongPress:()=>_onLongPress(context,null),
+                child:Padding(
+                  padding:const EdgeInsets.symmetric(horizontal:8,vertical:5),
+                  child:Column(mainAxisAlignment:MainAxisAlignment.center,children:[
+                    Expanded(child:bytes==null?const Icon(Icons.apps,color:Colors.white70):ColorFiltered(
+                      colorFilter:const ColorFilter.matrix(<double>[
+                        .2126,.7152,.0722,0,0,
+                        .2126,.7152,.0722,0,0,
+                        .2126,.7152,.0722,0,0,
+                        0,0,0,1,0,
+                      ]),
+                      child:Image(image:_cachedMemoryImage(bytes),fit:BoxFit.contain),
+                    )),
+                    const SizedBox(height:3),
+                    Text(widget.application.name,maxLines:1,overflow:TextOverflow.ellipsis,style:const TextStyle(color:Color(0xFFEAF4FF),fontSize:12)),
+                  ]),
+                ),
               ),
-            ),
+              if(_moving)..._arrows(),
+            ]),
           ),
         ),
       );
+    },
+  );
 
   Matrix4 _scaleTransform(BuildContext context) {
     final scale = _moving
